@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0">
+  <channel>
+    <title>Stepan Papazian — SRE × AI Engineering</title>
+    <link>https://ste5an.github.io/</link>
+    <description>Site Reliability Engineer building reliable, token-efficient AI tooling and MCP servers.</description>
+    <item>
+      <title>Applying SRE Habits to MCP Servers: Payload Budgets, PII Redaction, and Safe Writes</title>
+      <link>https://ste5an.github.io/writing/sre-habits-for-mcp-servers.html</link>
+      <description>Why wrapping raw REST endpoints for an LLM fails in practice—and how trimming a 245 KB Garmin response to 500 chars changes everything.</description>
+      <pubDate>Sun, 13 Dec 2026 21:00:00 -0500</pubDate>
+    </item>
+    <item>
+      <title>Connecting Garmin, Hevy, and MyFitnessPal into a Local AI Training Coach</title>
+      <link>https://ste5an.github.io/writing/local-ai-training-coach-mcp.html</link>
+      <description>Architecture notes on composing three local MCP servers so an AI assistant can reason across sleep, running, lifting, and nutrition.</description>
+      <pubDate>Sun, 13 Dec 2026 21:00:00 -0500</pubDate>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stepan Papazian — SRE × AI Engineering</title>
+  <meta name="description" content="Stepan Papazian — Site Reliability Engineer building reliable, token-efficient AI tooling and MCP servers.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="alternate" type="application/rss+xml" title="Stepan Papazian" href="feed.xml">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./">Stepan Papazian</a>
+      <nav>
+        <a href="#projects">Projects</a>
+        <a href="#writing">Writing</a>
+        <a href="https://github.com/ste5an">GitHub</a>
+        <a href="feed.xml">RSS</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Site Reliability Engineer building reliable AI tooling.</h1>
+      <p class="lead">
+        I work at the intersection of SRE and practical AI engineering—bringing production habits like payload budgets,
+        PII redaction, graceful degradation, and safe writes to MCP servers and agent workflows.
+      </p>
+
+      <h2 id="projects">Selected Projects</h2>
+      <div class="card-list">
+        <article class="card">
+          <div class="card-head">
+            <a class="card-title" href="https://github.com/ste5an/garmin-connect-mcp">garmin-connect-mcp</a>
+            <span class="card-sub">TypeScript · npm</span>
+          </div>
+          <p>
+            16 task-level MCP tools for Garmin Connect. Compresses 245 KB sleep payloads down to ~500 characters,
+            reconstructs workout laps from per-second streams with automatic fallback, redacts PII/GPS by default,
+            and gates workout writes behind <code>dryRun</code> and explicit confirmation.
+          </p>
+          <div class="tag-row">
+            <span class="tag">MCP</span>
+            <span class="tag">Token Efficiency</span>
+            <span class="tag">100 Unit Tests</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <a class="card-title" href="https://github.com/ste5an/hevy-mcp">hevy-mcp</a>
+            <span class="card-sub">TypeScript · npm</span>
+          </div>
+          <p>
+            Read-only MCP server for Hevy strength training. Collapses raw gym logs into dense summaries
+            (<code>100kgx5 @8 (3 sets)</code>), Epley 1RM progression, and weekly volume per muscle group.
+          </p>
+          <div class="tag-row">
+            <span class="tag">MCP</span>
+            <span class="tag">Read-Only</span>
+            <span class="tag">Node 20</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <a class="card-title" href="https://github.com/ste5an/myfitnesspal-mcp">myfitnesspal-mcp (fork)</a>
+            <span class="card-sub">Python · MCP</span>
+          </div>
+          <p>
+            Added write-safety guardrails requiring explicit user confirmation before deleting or replacing diary entries,
+            completing a local 3-MCP personal AI training and nutrition stack alongside Garmin and Hevy.
+          </p>
+          <div class="tag-row">
+            <span class="tag">Python</span>
+            <span class="tag">Write Safety</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <a class="card-title" href="https://github.com/ste5an/ororo-tv">ororo-tv</a>
+            <span class="card-sub">Vanilla JS · Tizen · PWA</span>
+          </div>
+          <p>
+            Zero-dependency Samsung Smart TV (Tizen / Chromium 76) app and
+            <a href="https://ste5an.github.io/ororo-tv/">iPhone PWA</a> sharing a unit-tested core, multi-mirror API
+            failover, HLS→MP4 fallback, and Netflix-style cumulative remote seeking.
+          </p>
+          <div class="tag-row">
+            <span class="tag">Zero Deps</span>
+            <span class="tag">Graceful Fallback</span>
+          </div>
+        </article>
+      </div>
+
+      <h2 id="writing">Writing</h2>
+      <ul class="post-list">
+        <li class="post-item">
+          <a href="writing/sre-habits-for-mcp-servers.html">Applying SRE Habits to MCP Servers: Payload Budgets, PII Redaction, and Safe Writes</a>
+          <span class="post-desc">Why wrapping raw REST endpoints for an LLM fails in practice—and how trimming a 245 KB Garmin response to 500 chars changes everything.</span>
+        </li>
+        <li class="post-item">
+          <a href="writing/local-ai-training-coach-mcp.html">Connecting Garmin, Hevy, and MyFitnessPal into a Local AI Training Coach</a>
+          <span class="post-desc">Architecture notes on composing three local MCP servers so an AI assistant can reason across sleep, running, lifting, and nutrition.</span>
+        </li>
+      </ul>
+    </main>
+
+    <footer>
+      <span>Stepan Papazian · SRE &amp; AI Engineering</span>
+      <span>
+        <a href="https://github.com/ste5an">GitHub</a>
+        <!-- Add LinkedIn / Email here when ready -->
+      </span>
+    </footer>
+  </div>
+</body>
+</html>

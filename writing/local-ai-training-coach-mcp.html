@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connecting Garmin, Hevy, and MyFitnessPal into a Local AI Training Coach — Stepan Papazian</title>
+  <meta name="description" content="Composing three local MCP servers so an AI assistant can reason across sleep, running, lifting, and nutrition.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="../">Stepan Papazian</a>
+      <nav>
+        <a href="../#projects">Projects</a>
+        <a href="../#writing">Writing</a>
+        <a href="https://github.com/ste5an">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <article>
+        <h1>Connecting Garmin, Hevy, and MyFitnessPal into a Local AI Training Coach</h1>
+        <p class="meta">Stepan Papazian · SRE &amp; AI Engineering · 4 min read</p>
+
+        <p>
+          Fitness data is fragmented by default: Garmin knows your sleep, HRV, and running load; Hevy knows your
+          barbell progression and weekly muscle volume; MyFitnessPal knows whether you actually ate enough carbs
+          and protein to recover. No single app connects all three.
+        </p>
+
+        <p>
+          Instead of building a monolithic dashboard or handing personal health credentials to a third-party SaaS,
+          I composed three small, local MCP servers that run on my own machine:
+        </p>
+
+        <ul>
+          <li><a href="https://github.com/ste5an/garmin-connect-mcp"><strong>garmin-connect-mcp</strong></a> — sleep, HRV, Body Battery, training readiness, running splits/laps, and structured workout scheduling.</li>
+          <li><a href="https://github.com/ste5an/hevy-mcp"><strong>hevy-mcp</strong></a> — strength sessions, working sets, RPE, Epley 1RM trends, and weekly volume per muscle group.</li>
+          <li><a href="https://github.com/ste5an/myfitnesspal-mcp"><strong>myfitnesspal-mcp</strong></a> — daily calories, macros, weight logs, and meal entries (forked with confirmation guardrails before destructive diary edits).</li>
+        </ul>
+
+        <h2>Why three small MCP servers beat one big integration</h2>
+        <p>
+          Each server has a single responsibility, its own auth boundary, and its own failure domain:
+        </p>
+        <ul>
+          <li><strong>Local-first privacy</strong>: credentials live on disk with owner-only permissions; tokens stay local.</li>
+          <li><strong>Composable context</strong>: a single prompt like <em>"How did I sleep, what did I lift yesterday, and should I push today's tempo run?"</em> triggers targeted read calls across Garmin and Hevy without pulling megabytes of raw JSON.</li>
+          <li><strong>Independent reliability</strong>: if an unofficial endpoint changes upstream, only that tool degrades—the rest of the coaching workflow keeps running.</li>
+        </ul>
+
+        <h2>Closing the loop safely</h2>
+        <p>
+          Once the assistant can see recovery (Garmin), lifting fatigue (Hevy), and fueling (MyFitnessPal), it can
+          propose concrete adjustments—like dialing back an interval workout or scheduling a structured run directly
+          to the watch via <code>create_run_workout</code>.
+        </p>
+        <p>
+          The rule that makes this usable long-term: <strong>the AI proposes, the human approves</strong>. Every
+          write (scheduling a Garmin workout or editing a nutrition diary) previews what will change and waits for
+          explicit confirmation.
+        </p>
+
+        <p>
+          If you want to try the pieces yourself:
+        </p>
+<pre><code>npx @ste5an/garmin-connect-mcp setup
+npx @ste5an/hevy-mcp setup</code></pre>
+      </article>
+    </main>
+
+    <footer>
+      <a href="../">← Back to home</a>
+      <span>Stepan Papazian</span>
+    </footer>
+  </div>
+</body>
+</html>

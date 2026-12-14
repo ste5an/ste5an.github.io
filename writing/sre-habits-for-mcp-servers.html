@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Applying SRE Habits to MCP Servers — Stepan Papazian</title>
+  <meta name="description" content="Payload budgets, PII redaction, graceful degradation, and safe writes in Model Context Protocol servers.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="../">Stepan Papazian</a>
+      <nav>
+        <a href="../#projects">Projects</a>
+        <a href="../#writing">Writing</a>
+        <a href="https://github.com/ste5an">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <article>
+        <h1>Applying SRE Habits to MCP Servers: Payload Budgets, PII Redaction, and Safe Writes</h1>
+        <p class="meta">Stepan Papazian · SRE &amp; AI Engineering · 5 min read</p>
+
+        <p>
+          Most Model Context Protocol (MCP) servers start as thin wrappers around a REST API: take an endpoint,
+          expose it as a tool, return the raw JSON. That works for a quick demo, and breaks down the moment you
+          actually use it every day.
+        </p>
+
+        <p>
+          While building <a href="https://github.com/ste5an/garmin-connect-mcp">garmin-connect-mcp</a> and
+          <a href="https://github.com/ste5an/hevy-mcp">hevy-mcp</a>, I ended up applying the same habits I use in
+          Site Reliability Engineering—budgets, blast-radius limits, fallback paths, and explicit write safety—to
+          LLM tool design. Here is what actually mattered.
+        </p>
+
+        <h2>1. Treat the context window like a payload budget</h2>
+        <p>
+          A single night of sleep from Garmin's API is roughly <strong>245,000 characters</strong> of JSON once
+          you include per-minute movement, SpO2, respiration, and stress arrays. Dump that straight into an LLM
+          conversation and you burn tens of thousands of tokens on a single question ("How did I sleep?"), add
+          seconds of latency, and crowd out the rest of the session.
+        </p>
+        <p>
+          Instead of exposing raw endpoints, I designed task-level tools with deterministic summarizers. One night
+          of sleep drops from ~245 KB to <strong>~500 characters</strong>:
+        </p>
+
+<pre><code>export function summarizeSleep(raw: Raw | null | undefined) {
+  if (!raw?.sleepTimeSeconds) return null;
+  const scores = raw.sleepScores ?? {};
+  return compact({
+    date: raw.calendarDate,
+    score: scores.overall?.value,
+    rating: label(scores.overall?.qualifierKey),
+    asleep: hoursMinutes(raw.sleepTimeSeconds),
+    minutes: {
+      total: minutes(raw.sleepTimeSeconds),
+      deep: minutes(raw.deepSleepSeconds),
+      light: minutes(raw.lightSleepSeconds),
+      rem: minutes(raw.remSleepSeconds),
+      awake: minutes(raw.awakeSleepSeconds),
+      needed: raw.sleepNeed?.actual,
+    },
+    bedtime: wallClock(raw.sleepStartTimestampLocal),
+    wakeTime: wallClock(raw.sleepEndTimestampLocal),
+    avgHr: raw.avgHeartRate,
+    avgStress: raw.avgSleepStress,
+  });
+}</code></pre>
+
+        <p>
+          The same rule applies in <code>hevy-mcp</code>: instead of dumping dozens of verbose set objects, working
+          sets collapse into compact notation like <code>100kgx5 @8 (3 sets)</code> with precomputed volume and
+          Epley estimated 1RM. Let deterministic code do the math; save the model for reasoning.
+        </p>
+
+        <h2>2. Redact PII and GPS by default on escape hatches</h2>
+        <p>
+          Task-level tools cover 95% of queries, so you still want a read-only escape hatch
+          (<code>garmin_api</code>) for anything unanticipated. The catch: raw fitness API responses contain home
+          GPS coordinates, device serial numbers, full names, and emails.
+        </p>
+        <p>
+          The SRE default should be <strong>safe-by-default</strong>. In <code>garmin-connect-mcp</code>, the raw
+          escape hatch recursively scrubs personal and location fields unless the user explicitly opts out via
+          <code>GARMIN_RAW_UNREDACTED=1</code>:
+        </p>
+
+<pre><code>const PERSONAL_KEY =
+  /^(displayName|fullName|userName|email|birthDate|latitude|longitude|startLatitude|startLongitude|locationName|serialNumber|deviceId|phoneNumber|address\w*)$/i;
+
+export function redactPersonalFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactPersonalFields);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        PERSONAL_KEY.test(k) && v != null ? '[redacted]' : redactPersonalFields(v),
+      ]),
+    );
+  }
+  return value;
+}</code></pre>
+
+        <h2>3. Degrade gracefully when upstream APIs are incomplete</h2>
+        <p>
+          Garmin's official Personal API does not expose lap endpoints (<code>/laps</code>, <code>/splits</code>).
+          To inspect interval workouts, <code>activity</code> reconstructs per-km splits and structured workout
+          laps from the per-second stream, validates them against Garmin's own step totals
+          (<code>splitSummaries</code>), and if the counts or durations disagree, falls back to pace-change
+          interval detection. If the undocumented details endpoint ever disappears, those sections simply drop out
+          and the rest of the server keeps working.
+        </p>
+        <p>
+          Separating the official API key (stored with owner-only file permissions in
+          <code>~/.config/garmin/connect-personal-api-key</code>) from the optional unofficial login also keeps
+          blast radius small: if unofficial endpoints break, read-only Personal API tools stay green.
+        </p>
+
+        <h2>4. Guard every state-mutating write</h2>
+        <p>
+          Read-only tools are forgiving; write tools are not. An LLM hallucinating a retry on a non-idempotent
+          endpoint will happily duplicate workouts or wipe a food diary.
+        </p>
+        <ul>
+          <li><strong>Default to read-only</strong>: <code>hevy-mcp</code> exposes zero write tools; 13 of 16 tools in <code>garmin-connect-mcp</code> are strictly read-only.</li>
+          <li><strong><code>dryRun</code> first</strong>: <code>create_run_workout</code> and <code>create_strength_workout</code> support <code>dryRun: true</code> so the assistant can build and verify the payload before touching Garmin.</li>
+          <li><strong>Explicit retry warnings</strong>: if Garmin accepts a workout creation call but omits <code>workoutId</code>, the tool throws an explicit error instructing the caller to inspect Garmin Connect before retrying to avoid duplicates.</li>
+          <li><strong>Human confirmation before writes</strong>: every write tool requires user confirmation before mutating external state.</li>
+        </ul>
+
+        <h2>Takeaway</h2>
+        <p>
+          Reliable AI tooling looks a lot like reliable infrastructure: keep payloads small, isolate unstable
+          dependencies, protect sensitive data by default, write unit tests for the tricky parsing logic (100 tests
+          and counting in <code>garmin-connect-mcp</code>), and treat every mutation as high-risk.
+        </p>
+        <p>
+          Source code: <a href="https://github.com/ste5an/garmin-connect-mcp">garmin-connect-mcp</a> ·
+          <a href="https://github.com/ste5an/hevy-mcp">hevy-mcp</a>.
+        </p>
+      </article>
+    </main>
+
+    <footer>
+      <a href="../">← Back to home</a>
+      <span>Stepan Papazian</span>
+    </footer>
+  </div>
+</body>
+</html>
